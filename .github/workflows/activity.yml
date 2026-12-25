@@ -1,0 +1,66 @@
+name: Profile activity
+on:
+  schedule:
+    - cron: "0 */12 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draw graph and trophies
+        env:
+          TOKEN: ${{ github.token }}
+          LOGIN: ${{ github.repository_owner }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          q = """query($l:String!){user(login:$l){followers{totalCount} pullRequests{totalCount}
+            repositories(first:100,ownerAffiliations:OWNER,isFork:false){nodes{stargazerCount}}
+            contributionsCollection{totalCommitContributions
+              contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}"""
+          req = urllib.request.Request("https://api.github.com/graphql",
+              json.dumps({"query": q, "variables": {"l": os.environ["LOGIN"]}}).encode(),
+              {"Authorization": "bearer " + os.environ["TOKEN"]})
+          u = json.load(urllib.request.urlopen(req))["data"]["user"]
+          cc = u["contributionsCollection"]
+          days = [d for w in cc["contributionCalendar"]["weeks"] for d in w["contributionDays"]][-31:]
+          P, I, R, B, Y = "#F3EDE0", "#161412", "#FF4D1F", "#2139D9", "#FFC53D"
+          def text(x, y, s, size, fill=I, anchor="start"):
+              return f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" text-anchor="{anchor}">{s}</text>'
+          top = max(1, max(d["contributionCount"] for d in days))
+          pts = [(60 + i * 780 / max(1, len(days) - 1), 300 - d["contributionCount"] * 190 / top) for i, d in enumerate(days)]
+          line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+          s = f'<rect width="900" height="520" rx="14" fill="{P}"/>'
+          s += text(36, 58, "COMMIT ACTIVITY", 32) + text(864, 56, "LAST 31 DAYS", 14, I, "end")
+          s += f'<rect x="36" y="76" width="828" height="3" fill="{I}"/>'
+          s += text(44, 114, top, 13, I, "middle") + text(44, 304, 0, 13, I, "middle")
+          s += f'<polygon class="area" points="60,300 {line} 840,300" fill="{R}"/>'
+          s += f'<polyline class="line" points="{line}" pathLength="1000" fill="none" stroke="{R}" stroke-width="4" stroke-linejoin="round"/>'
+          for i, (x, y) in enumerate(pts):
+              s += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{B}"/>'
+              if i % 5 == 0:
+                  s += text(f"{x:.1f}", 324, days[i]["date"][5:], 12, I, "middle")
+          cards = [("STARS", sum(r["stargazerCount"] for r in u["repositories"]["nodes"]), Y, I),
+                   ("FOLLOWERS", u["followers"]["totalCount"], B, P),
+                   ("COMMITS, 1 YEAR", cc["totalCommitContributions"], R, I),
+                   ("PULL REQUESTS", u["pullRequests"]["totalCount"], I, P)]
+          for i, (name, n, bg, fg) in enumerate(cards):
+              x = 36 + i * 210
+              s += f'<g class="card" style="animation-delay:{i * .3}s"><rect x="{x}" y="354" width="198" height="140" rx="14" fill="{bg}"/>'
+              s += text(x + 99, 430, n, 58, fg, "middle") + text(x + 99, 470, name, 15, fg, "middle") + "</g>"
+          css = ("text{font-family:Impact,'Arial Narrow',Arial,sans-serif;letter-spacing:1px}"
+                 ".line{stroke-dasharray:1000;animation:draw 8s ease-in-out infinite}"
+                 "@keyframes draw{0%{stroke-dashoffset:1000}40%,100%{stroke-dashoffset:0}}"
+                 ".area{opacity:.18;animation:glow 4s ease-in-out infinite}@keyframes glow{50%{opacity:.34}}"
+                 ".card{animation:hop 4s ease-in-out infinite}@keyframes hop{10%{transform:translateY(-10px)}20%{transform:none}}")
+          open("assets/activity.svg", "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520"><style>{css}</style>{s}</svg>')
+          PY
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/activity.svg
+          git diff --cached --quiet || (git commit -m "Update activity graph" && git push)
