@@ -90,7 +90,7 @@
 <p align="center">
 <a href="mailto:pathakvaibhav755@gmail.com"><img src="./assets/c-email.svg" width="32%" alt="Email"/></a>
 <a href="tel:+916386494553"><img src="./assets/c-phone.svg" width="32%" alt="Phone"/></a>
-<a href="https://vaibhav-portfolio-96hn9nem0-vaibhavs-projects-32e9a08a.vercel.app/"><img src="./assets/c-port.svg" width="32%" alt="Portfolio"/></a>
+<a href="https://vaibhav007-code.github.io/VAIBHAV-PORTFOLIO/"><img src="./assets/c-port.svg" width="32%" alt="Portfolio"/></a>
 </p>
 
 <p align="center">
